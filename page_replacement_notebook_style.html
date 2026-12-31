@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page Replacement Algorithms – Working Model</title>
+<style>
+:root{--blue:#183b75;--blue2:#315fba;--ink:#172033;--muted:#68758b;--line:#d8dfeb;--bg:#f3f6fb;--fault:#c13c36;--hit:#16845b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Arial,Helvetica,sans-serif;color:var(--ink)}
+header{background:linear-gradient(120deg,#142d59,#3769c5);color:white;padding:28px max(18px,calc((100% - 1050px)/2))}
+header h1{margin:0 0 8px;font-size:clamp(24px,4vw,34px)}header p{margin:0;color:#e0eaff}
+main{max-width:1050px;margin:22px auto;padding:0 14px 40px}
+.card{background:white;border:1px solid #e0e6ef;border-radius:16px;padding:20px;margin:16px 0;box-shadow:0 5px 18px #243b6310}
+h2{font-size:20px;margin:0 0 8px;color:var(--blue)}.hint{font-size:13px;color:var(--muted);line-height:1.5;margin:0 0 16px}
+label{font-size:13px;font-weight:700;display:block;margin-bottom:7px}
+input,select{width:100%;border:1px solid #cbd5e1;border-radius:9px;padding:12px;font-size:15px;background:white;color:var(--ink)}
+.grid{display:grid;grid-template-columns:2fr 1fr 1fr;gap:13px}.actions{display:flex;gap:10px;margin-top:15px;flex-wrap:wrap}
+button{border:0;border-radius:9px;padding:12px 18px;font-weight:700;cursor:pointer}.run{background:var(--blue2);color:white}.reset{background:#e9eef8;color:var(--blue)}
+.error{color:#b42318;font-size:13px;margin-top:10px}
+.section-title{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.fault-count{background:#fff0ed;color:#a62f28;border:1px solid #ffd4ce;padding:8px 12px;border-radius:20px;font-weight:700;font-size:13px}
+.legend{display:flex;gap:15px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:10px 0}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}.dot.f{background:var(--fault)}.dot.h{background:var(--hit)}
+.visual-wrap{overflow-x:auto;padding-bottom:8px}
+.diagram{display:grid;grid-template-columns:repeat(var(--cols), minmax(43px,1fr));gap:5px;min-width:max-content;align-items:start}
+.column{text-align:center;width:48px}
+.ref{font-weight:800;color:var(--blue);height:27px;display:flex;align-items:center;justify-content:center;border-bottom:2px solid #9eb1d1;margin-bottom:5px}
+.frame-cell{height:39px;border:1px solid #8797ad;display:flex;align-items:center;justify-content:center;font-weight:700;background:#fff}
+.frame-cell:first-of-type{border-radius:5px 5px 0 0}.frame-cell:last-of-type{border-radius:0 0 5px 5px}
+.frame-cell.empty{color:#aeb8c6;background:#fafbfd}
+.column.fault-col .ref{color:var(--fault);border-color:#e5a29b}
+.column.hit-col .ref{color:var(--hit);border-color:#8dcbb3}
+.status{font-size:10px;font-weight:700;margin-top:5px;height:14px}
+.status.fault{color:var(--fault)}.status.hit{color:var(--hit)}
+.frame-labels{display:flex;gap:8px;flex-direction:column;position:absolute;left:0;top:31px;font-size:10px;color:var(--muted)}
+.diagram-area{position:relative;padding-left:0}
+.table-wrap{overflow-x:auto;margin-top:16px}
+table{border-collapse:collapse;width:100%;font-size:12px;white-space:nowrap}
+th,td{padding:9px 8px;text-align:center;border-bottom:1px solid #e5eaf1}
+th{background:#edf2fa;color:#465875}
+td.fault{color:var(--fault);font-weight:700}td.hit{color:var(--hit);font-weight:700}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:15px}
+.metric{background:#f5f7fb;border:1px solid #e3e8f0;border-radius:11px;padding:12px}
+.metric span{display:block;color:var(--muted);font-size:12px}.metric b{font-size:21px;display:block;margin-top:5px}
+.note{font-size:12px;color:var(--muted);margin-top:12px;line-height:1.5}
+@media(max-width:650px){.grid{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,1fr)}.card{padding:15px}.column{width:43px}.frame-cell{height:35px}}
+@media print{body{background:white}header{padding:18px}main{max-width:none;margin:0}.card{box-shadow:none;break-inside:avoid}.actions{display:none}.visual-wrap{overflow:visible}.diagram{min-width:0;grid-template-columns:repeat(var(--cols),1fr)}.column{width:auto}.frame-cell{height:27px;font-size:10px}.ref{font-size:10px;height:22px}.status{font-size:8px}}
+</style>
+</head>
+<body>
+<header><h1>Page Replacement Algorithms</h1><p>Operating Systems · Memory Management · Step-by-step working model</p></header>
+<main>
+<section class="card">
+<h2>1. Enter page details</h2>
+<p class="hint">Enter the page reference string and number of frames. The model displays each page reference as a vertical frame column, like the notebook working.</p>
+<div class="grid">
+<div><label for="refs">Page reference string</label><input id="refs" value="7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2, 1, 2, 0, 1, 7, 0, 1"></div>
+<div><label for="frames">Frame size</label><input id="frames" type="number" min="1" max="8" value="3"></div>
+<div><label for="algorithm">Algorithm</label><select id="algorithm"><option value="ALL">All 3 algorithms</option><option value="FIFO">FIFO</option><option value="LRU">LRU</option><option value="OPT">Optimal</option></select></div>
+</div>
+<div class="actions"><button class="run" id="run">Generate working</button><button class="reset" id="reset">Reset example</button><button class="reset" onclick="window.print()">Print / Save as PDF</button></div>
+<div id="error" class="error"></div>
+</section>
+<div id="results"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+function simulate(refs,n,alg){
+ let mem=Array(n).fill(null),fifo=[],last=new Map(),hits=0,faults=0,steps=[];
+ refs.forEach((p,i)=>{
+  let hit=mem.includes(p),victim='—';
+  if(hit) hits++;
+  else{
+   faults++;
+   let slot=mem.indexOf(null);
+   if(slot<0){
+    if(alg==='FIFO'){let v=fifo.shift();slot=mem.indexOf(v);victim=v;}
+    else if(alg==='LRU'){
+     let v=mem.reduce((a,b)=>last.get(a)<last.get(b)?a:b);
+     slot=mem.indexOf(v);victim=v;
+    }else{
+     let best=-1,v=mem[0];
+     for(const x of mem){let next=refs.indexOf(x,i+1);if(next===-1){v=x;best=Infinity;break;}if(next>best){best=next;v=x;}}
+     slot=mem.indexOf(v);victim=v;
+    }
+   }
+   mem[slot]=p;if(alg==='FIFO')fifo.push(p);
+  }
+  last.set(p,i);
+  steps.push({page:p,mem:[...mem],hit,victim});
+ });
+ return {steps,hits,faults};
+}
+const names={FIFO:'First In First Out (FIFO)',LRU:'Least Recently Used (LRU)',OPT:'Optimal Page Replacement'};
+function renderOne(alg,result,n,total){
+ let cols=result.steps.map((s,i)=>`<div class="column ${s.hit?'hit-col':'fault-col'}">
+ <div class="ref">${s.page}</div>${s.mem.map(x=>`<div class="frame-cell ${x===null?'empty':''}">${x===null?'–':x}</div>`).join('')}
+ <div class="status ${s.hit?'hit':'fault'}">${s.hit?'HIT':'FAULT'}</div></div>`).join('');
+ let detail=result.steps.map((s,i)=>`<tr><td>${i+1}</td><td><b>${s.page}</b></td>${s.mem.map(x=>`<td>${x===null?'–':x}</td>`).join('')}<td class="${s.hit?'hit':'fault'}">${s.hit?'HIT':'PAGE FAULT'}</td><td>${s.victim}</td></tr>`).join('');
+ return `<section class="card">
+ <div class="section-title"><h2> ${alg} – ${names[alg]}</h2><span class="fault-count">Page faults: ${result.faults}</span></div>
+ <p class="hint">Each vertical box represents the memory frames after processing the page reference shown above it. Red means page fault; green means page hit.</p>
+ <div class="legend"><span><i class="dot f"></i>Page fault</span><span><i class="dot h"></i>Page hit</span></div>
+ <div class="visual-wrap"><div class="diagram" style="--cols:${total}">${cols}</div></div>
+ <div class="metrics"><div class="metric"><span>Page references</span><b>${total}</b></div><div class="metric"><span>Page hits</span><b>${result.hits}</b></div><div class="metric"><span>Page faults</span><b>${result.faults}</b></div><div class="metric"><span>Fault ratio</span><b>${(result.faults/total*100).toFixed(2)}%</b></div></div>
+ <details style="margin-top:14px"><summary style="cursor:pointer;color:var(--blue);font-weight:700">Show detailed step table</summary><div class="table-wrap"><table><thead><tr><th>Step</th><th>Page</th>${Array.from({length:n},(_,i)=>`<th>Frame ${i+1}</th>`).join('')}<th>Result</th><th>Replaced page</th></tr></thead><tbody>${detail}</tbody></table></div></details>
+ </section>`;
+}
+function calculate(){
+ $('error').textContent='';
+ let raw=$('refs').value.trim(),refs=raw.split(/[\s,]+/).filter(Boolean).map(Number),n=Number($('frames').value),choice=$('algorithm').value;
+ if(!refs.length||refs.some(x=>!Number.isSafeInteger(x)||x<0)){$('error').textContent='Enter page numbers as non-negative whole numbers separated by commas.';return;}
+ if(refs.length>80){$('error').textContent='Please enter no more than 80 page references for a readable diagram.';return;}
+ if(!Number.isInteger(n)||n<1||n>8){$('error').textContent='Frame size must be between 1 and 8.';return;}
+ let algs=choice==='ALL'?['FIFO','LRU','OPT']:[choice],out='';
+ algs.forEach(a=>out+=renderOne(a,simulate(refs,n,a),n,refs.length));
+ if(choice==='ALL'){
+  let rs=algs.map(a=>[a,simulate(refs,n,a)]),best=Math.min(...rs.map(x=>x[1].faults));
+  out+=`<section class="card"><h2>Final comparison</h2><div class="table-wrap"><table><thead><tr><th>Algorithm</th><th>Page hits</th><th>Page faults</th><th>Hit ratio</th></tr></thead><tbody>${rs.map(([a,r])=>`<tr><td><b>${a}</b></td><td>${r.hits}</td><td><b>${r.faults}</b></td><td>${(r.hits/refs.length*100).toFixed(2)}%</td></tr>`).join('')}</tbody></table></div><p class="note">For this input, ${rs.filter(x=>x[1].faults===best).map(x=>x[0]).join(', ')} has the fewest page faults.</p></section>`;
+ }
+ $('results').innerHTML=out;
+}
+$('run').addEventListener('click',calculate);
+$('reset').addEventListener('click',()=>{$('refs').value='7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2, 1, 2, 0, 1, 7, 0, 1';$('frames').value=3;$('algorithm').value='ALL';calculate();});
+calculate();
+</script>
+</body></html>
